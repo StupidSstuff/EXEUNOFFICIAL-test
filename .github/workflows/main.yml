@@ -64,7 +64,7 @@ jobs:
       - name: Prepare standalone main executable release asset
         shell: pwsh
         run: |
-          $binDir = "export/final/windows/bin"
+          $binDir = "export/release/windows/bin"
           $exe = Get-ChildItem -Path $binDir -Filter "*.exe" -File |
             Where-Object { $_.Name -ieq "Vs Sonic.exe" } |
             Select-Object -First 1
@@ -87,14 +87,14 @@ jobs:
         uses: actions/upload-artifact@v4
         with:
           name: Vs-Sonic-Windows-x64-Release
-          path: export/final/windows/bin/
+          path: export/release/windows/bin/
           if-no-files-found: error
           compression-level: 6
 
       - name: Package release ZIP
         shell: pwsh
         run: |
-          Compress-Archive -Path "export/final/windows/bin/*" -DestinationPath "Vs-Sonic-Windows-x64.zip" -CompressionLevel Optimal
+          Compress-Archive -Path "export/release/windows/bin/*" -DestinationPath "Vs-Sonic-Windows-x64.zip" -CompressionLevel Optimal
 
       - name: Split release ZIP into exactly two parts
         shell: pwsh
