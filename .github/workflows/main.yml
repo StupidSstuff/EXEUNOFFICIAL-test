@@ -1,0 +1,170 @@
+name: Windows x64 Release Build
+
+on:
+  workflow_dispatch:
+  push:
+    branches:
+      - "**"
+    tags:
+      - "v*"
+
+permissions:
+  contents: write
+
+jobs:
+  build-windows:
+    name: Build Windows x64
+    runs-on: windows-2022
+    timeout-minutes: 90
+
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Haxe
+        uses: krdlab/setup-haxe@v1
+        with:
+          haxe-version: "4.3.7"
+
+      - name: Set HAXEPATH
+        shell: pwsh
+        run: |
+          $haxePath = Split-Path (Get-Command haxe).Source
+          "HAXEPATH=$haxePath" >> $env:GITHUB_ENV
+          "Haxe executable directory: $haxePath"
+
+      - name: Set up Haxelib
+        shell: pwsh
+        run: |
+          haxelib setup "$env:USERPROFILE/haxelib"
+
+      - name: Install HMM
+        shell: pwsh
+        run: |
+          haxelib install hmm --quiet
+          haxelib run hmm setup
+
+      - name: Install project dependencies
+        shell: pwsh
+        run: |
+          haxelib run hmm install *> hmm-install.log
+          $installExitCode = $LASTEXITCODE
+          if ($installExitCode -ne 0) {
+            Write-Host "Dependency installation failed. Last 200 log lines:"
+            Get-Content hmm-install.log -Tail 200
+            exit $installExitCode
+          }
+          Write-Host "Project dependencies installed successfully. Verbose download output was suppressed."
+
+      - name: Build Windows x64 release
+        shell: pwsh
+        run: |
+          haxelib run lime build Project.hxp windows -D release
+
+      - name: Prepare standalone main executable release asset
+        shell: pwsh
+        run: |
+          $binDir = "export/final/windows/bin"
+          $exe = Get-ChildItem -Path $binDir -Filter "*.exe" -File |
+            Where-Object { $_.Name -ieq "Vs Sonic.exe" } |
+            Select-Object -First 1
+
+          if (-not $exe) {
+            $executables = @(Get-ChildItem -Path $binDir -Filter "*.exe" -File)
+            if ($executables.Count -eq 1) {
+              $exe = $executables[0]
+            }
+          }
+
+          if (-not $exe) {
+            throw "Could not identify the main game executable in $binDir."
+          }
+
+          Copy-Item $exe.FullName "Vs Sonic.exe" -Force
+          Write-Host "Prepared release executable from $($exe.FullName)"
+
+      - name: Upload Windows x64 build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: Vs-Sonic-Windows-x64-Release
+          path: export/final/windows/bin/
+          if-no-files-found: error
+          compression-level: 6
+
+      - name: Package release ZIP
+        shell: pwsh
+        run: |
+          Compress-Archive -Path "export/final/windows/bin/*" -DestinationPath "Vs-Sonic-Windows-x64.zip" -CompressionLevel Optimal
+
+      - name: Split release ZIP into exactly two parts
+        shell: pwsh
+        run: |
+          $sourcePath = "Vs-Sonic-Windows-x64.zip"
+          $maxPartSize = 2147483647
+          $bufferSize = 8MB
+          $totalSize = (Get-Item $sourcePath).Length
+          $part1Size = [long][Math]::Ceiling($totalSize / 2.0)
+          $part2Size = $totalSize - $part1Size
+
+          if ($part1Size -gt $maxPartSize -or $part2Size -gt $maxPartSize) {
+            throw "The ZIP is too large to fit into two GitHub release assets under the 2 GiB per-file limit. ZIP size: $totalSize bytes."
+          }
+
+          $inputStream = [System.IO.File]::OpenRead($sourcePath)
+          try {
+            foreach ($part in @(
+              @{ Path = "Vs-Sonic-Windows-x64.zip.part1"; Size = $part1Size },
+              @{ Path = "Vs-Sonic-Windows-x64.zip.part2"; Size = $part2Size }
+            )) {
+              $outputStream = [System.IO.File]::Create($part.Path)
+              try {
+                $remaining = [long]$part.Size
+                $buffer = New-Object byte[] $bufferSize
+                while ($remaining -gt 0) {
+                  $bytesToRead = [int][Math]::Min([long]$buffer.Length, $remaining)
+                  $bytesRead = $inputStream.Read($buffer, 0, $bytesToRead)
+                  if ($bytesRead -le 0) { throw "Unexpected end of ZIP while splitting." }
+                  $outputStream.Write($buffer, 0, $bytesRead)
+                  $remaining -= $bytesRead
+                }
+              }
+              finally {
+                $outputStream.Dispose()
+              }
+              Write-Host "Created $($part.Path): $($part.Size) bytes"
+            }
+          }
+          finally {
+            $inputStream.Dispose()
+          }
+
+      - name: Create GitHub Release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || format('build-{0}', github.run_number) }}
+          name: ${{ github.ref_type == 'tag' && github.ref_name || format('Windows x64 Build {0}', github.run_number) }}
+          target_commitish: ${{ github.sha }}
+          generate_release_notes: true
+          body: |
+            ## How to install
+
+            The main game executable is also attached separately as `Vs Sonic.exe`. For a working installation, download and extract the full ZIP because the game needs its accompanying runtime files and assets.
+
+            The full Windows x64 package is split into two files because GitHub limits each release asset to less than 2 GiB. You must download **both** parts and join them before extracting.
+
+            1. Download `Vs-Sonic-Windows-x64.zip.part1` and `Vs-Sonic-Windows-x64.zip.part2` from the Assets section below.
+            2. Put both files in the same folder. Do not rename either file.
+            3. Open that folder in File Explorer, click the address bar, type `cmd`, and press Enter.
+            4. In the Command Prompt window that opens, run:
+
+               `copy /b Vs-Sonic-Windows-x64.zip.part1+Vs-Sonic-Windows-x64.zip.part2 Vs-Sonic-Windows-x64.zip`
+
+            5. Wait for the message `1 file(s) copied.`. You should now have `Vs-Sonic-Windows-x64.zip` in that folder.
+            6. Extract `Vs-Sonic-Windows-x64.zip` (right-click > Extract All), then run the game from the extracted folder.
+
+            **Important:** Do not try to extract the `.part1` or `.part2` files individually. They are pieces of one ZIP archive.
+          files: |
+            Vs Sonic.exe
+            Vs-Sonic-Windows-x64.zip.part1
+            Vs-Sonic-Windows-x64.zip.part2
+          fail_on_unmatched_files: true
