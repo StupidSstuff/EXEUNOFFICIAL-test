@@ -2693,41 +2693,9 @@ class PlayState extends MusicBeatState
 			if (controls.justPressed('debug_1'))
 			{
 				callOnHScript('onSongExit', []);
-				if (Main.DEVELOPMENT_BUILD){
-					openChartEditor();
-				}else{
-					if (FlxG.keys.pressed.SPACE && FlxG.keys.pressed.SHIFT) { openChartEditor(); } // mor safe
-					else
-					{
-						Sys.println((FlxG.random.bool(15) ? "Luis" : "Xeno") + ': NO CHEATING!!');
-
-						paused = true;
-						canResync = false;
-						canPause = false;
-						#if VIDEOS_ALLOWED
-						if(videoCutscene != null)
-						{
-							videoCutscene.destroy();
-							videoCutscene = null;
-						}
-						#end
-
-						persistentUpdate = false;
-						persistentDraw = false;
-
-						FlxTimer.globalManager.clear();
-						FlxTween.globalManager.clear();
-
-						FlxG.camera.filters = [];
-
-						FlxG.sound.list.forEach((sound:FlxSound) -> sound?.stop());
-
-						openSubState(new NOCHEATING());
-					}
-				}
+				openChartEditor();
 			}
-
-			#if !final
+			
 			if (controls.justPressed('debug_2')){
 				callOnHScript('onSongExit', []);
 				openCharacterEditor();
