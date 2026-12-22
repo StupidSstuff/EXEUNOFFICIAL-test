@@ -2700,7 +2700,6 @@ class PlayState extends MusicBeatState
 				callOnHScript('onSongExit', []);
 				openCharacterEditor();
 			}
-			#end
 		}
 
 		if (healthBar.bounds.max != null && health > healthBar.bounds.max)
