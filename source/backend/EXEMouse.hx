@@ -58,7 +58,7 @@ class EXEMouse extends FlxMouse
 
     var _sourceCache:Map<String, BitmapData> = [];
     var _activeBitmap:BitmapData;
-    
+
     var _lastAppliedType:String = "";
     var _lastScale:Float = -1;
 
@@ -68,6 +68,11 @@ class EXEMouse extends FlxMouse
 
         #if mobile
         useSystemCursor = true;
+        #elseif windows
+        // The custom bitmap cursor can be hidden by the Windows BGFX/D3D
+        // backend. Prefer the native cursor on Windows so it is always visible.
+        forceSystemCursor = true;
+        Mouse.show();
         #else
         visible = true;
         applyCursor(normalizeType(Std.string(Mouse.__cursor)), true);
@@ -82,21 +87,29 @@ class EXEMouse extends FlxMouse
         if (!visible)
             visible = true;
 
+        #if windows
+        useSystemCursor = true;
+        Mouse.show();
+        #else
         final requested = normalizeType(Std.string(Mouse.__cursor));
         applyCursor(requested);
+        #end
         #end
     }
 
     @:keep function set_forceSystemCursor(value:Bool):Bool
     {
         if (forceSystemCursor == value) return value;
-        
+
         forceSystemCursor = value;
-        
+
         #if !mobile
         applyCursor(normalizeType(Std.string(Mouse.__cursor)), true);
+        #if windows
+        if (value) Mouse.show();
         #end
-        
+        #end
+
         return value;
     }
 
@@ -135,6 +148,9 @@ class EXEMouse extends FlxMouse
         {
             useSystemCursor = true;
             visible = true;
+            #if windows
+            Mouse.show();
+            #end
             return;
         }
 
@@ -158,6 +174,7 @@ class EXEMouse extends FlxMouse
 
             useSystemCursor = true;
             visible = true;
+            Mouse.show();
             return;
         }
 
@@ -168,6 +185,7 @@ class EXEMouse extends FlxMouse
         {
             useSystemCursor = true;
             visible = true;
+            Mouse.show();
             return;
         }
 
