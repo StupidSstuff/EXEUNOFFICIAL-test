@@ -90,7 +90,8 @@
     {
       "name": "hxvlc",
       "type": "git",
-      "url": "https://github.com/MAJigsaw77/hxvlc.git"
+      "url": "https://github.com/MAJigsaw77/hxvlc.git",
+      "ref": "f30bc62a46038bf8175a4c9520ea2869de5151a9"
     },
     {
       "name": "tink_core",
