@@ -12,8 +12,8 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 
 	public function new(?shaderName:String)
 	{
-		this.shaderName = shaderName;
 		super();
+		this.shaderName = shaderName == null ? 'unnamed' : shaderName;
 		ErrorHandledShader.register(this, this.glVertexSource, this.glFragmentSource);
 	}
 
@@ -60,9 +60,6 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 
 	private static function installErrorHook():Bool
 	{
-		// The current OpenFL fork reports compile failures through this hook.
-		// Keep the original per-shader callback by matching the reported source
-		// against the source registered by each ErrorHandledShader instance.
 		Shader.onShaderError = handleShaderError;
 		return true;
 	}
@@ -108,9 +105,6 @@ class ErrorHandledShader extends FlxShader implements IErrorHandler
 		for (line in source.split("\n"))
 		{
 			var normalized = StringTools.trim(line);
-			// OpenFL's formatted diagnostic includes the source lines around
-			// the failing line. Ignore short/common GLSL tokens to reduce
-			// accidental matches between unrelated shaders.
 			if (normalized.length >= 12 && errorMessage.indexOf(normalized) != -1)
 				score += normalized.length;
 		}
@@ -125,8 +119,8 @@ class ErrorHandledRuntimeShader extends FlxRuntimeShader implements IErrorHandle
 
 	public function new(?shaderName:String, ?fragmentSource:String, ?vertexSource:String)
 	{
-		this.shaderName = shaderName;
 		super(fragmentSource, vertexSource);
+		this.shaderName = shaderName == null ? 'unnamed' : shaderName;
 		ErrorHandledShader.register(this, this.glVertexSource, this.glFragmentSource);
 	}
 }
